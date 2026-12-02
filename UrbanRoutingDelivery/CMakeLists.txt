@@ -14,6 +14,7 @@ add_executable(urban_router
     src/graphs/graph.cpp
     src/greedy/scheduler.cpp
     src/divide_and_conquer/closest_pair.cpp
+    src/dynamic_programming/knapsack.cpp
 )
 
 target_include_directories(urban_router PRIVATE
@@ -21,4 +22,5 @@ target_include_directories(urban_router PRIVATE
     src/graphs
     src/greedy
     src/divide_and_conquer
+    src/dynamic_programming
 )
