@@ -191,4 +191,83 @@ app.post('/api/closest-pair', (req, res) => {
     });
 });
 
+const runKnapsack = (args, res) => {
+    execFile('../build/urban_router', args, (error, stdout, stderr) => {
+        let parsedOutput;
+
+        try {
+            parsedOutput = JSON.parse(stdout);
+        } catch (parseError) {
+            return res.status(500).json({
+                error: error ? error.message : parseError.message,
+                stderr: stderr,
+                rawOutput: stdout
+            });
+        }
+
+        if (error || parsedOutput.status === 'error') {
+            return res.status(400).json({
+                ...parsedOutput,
+                error: parsedOutput.message || (error && error.message)
+            });
+        }
+
+        res.json(parsedOutput);
+    });
+};
+
+app.get('/api/knapsack', (req, res) => {
+    const capacity = req.query.capacity;
+
+    if (capacity !== undefined && (typeof capacity !== 'string' || !/^\d+$/.test(capacity))) {
+        return res.status(400).json({ status: 'error', error: 'capacity must be a non-negative integer' });
+    }
+
+    const args = capacity !== undefined ? ['--knapsack', capacity] : ['--knapsack'];
+
+    runKnapsack(args, res);
+});
+
+app.post('/api/knapsack', (req, res) => {
+    const capacity = req.body ? req.body.capacity : undefined;
+    const items = req.body && req.body.items !== undefined ? req.body.items : [];
+
+    if (!Number.isInteger(capacity) || capacity < 0) {
+        return res.status(400).json({ status: 'error', error: 'capacity must be a non-negative integer' });
+    }
+
+    const isValidItem = (item) =>
+        item !== null &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        item.id.trim() !== '' &&
+        typeof item.destination === 'string' &&
+        item.destination.trim() !== '' &&
+        Number.isInteger(item.weight) &&
+        item.weight > 0 &&
+        typeof item.value === 'number' &&
+        Number.isFinite(item.value) &&
+        item.value >= 0;
+
+    if (!Array.isArray(items) || !items.every(isValidItem)) {
+        return res.status(400).json({
+            status: 'error',
+            error: 'Each item requires non-empty id and destination, positive integer weight, and non-negative numeric value'
+        });
+    }
+
+    const args = [
+        '--knapsack',
+        String(capacity),
+        ...items.flatMap((item) => [
+            item.id.trim(),
+            item.destination.trim(),
+            String(item.weight),
+            String(item.value)
+        ])
+    ];
+
+    runKnapsack(args, res);
+});
+
 app.listen(port, () => console.log(`Servidor rodando na porta ${port}`));
