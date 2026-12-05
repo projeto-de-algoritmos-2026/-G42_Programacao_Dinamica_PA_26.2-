@@ -15,6 +15,9 @@ const COORDENADAS = [
     { id: "Deposito Isolado", x: 87.0, y: 13.0 }
 ];
 
+const formatCurrency = (value) =>
+    Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
 export default function App() {
     const [mode, setMode] = useState('routing');
 
@@ -39,6 +42,17 @@ export default function App() {
     const [cpResult, setCpResult] = useState(null);
     const [cpError, setCpError] = useState('');
     const [cpLoading, setCpLoading] = useState(false);
+
+    const [cargoCapacity, setCargoCapacity] = useState('50');
+    const [customCargoItems, setCustomCargoItems] = useState([]);
+    const [cargoId, setCargoId] = useState('');
+    const [cargoDestination, setCargoDestination] = useState('');
+    const [cargoWeight, setCargoWeight] = useState('');
+    const [cargoValue, setCargoValue] = useState('');
+    const [cargoFormError, setCargoFormError] = useState('');
+    const [knapsackResult, setKnapsackResult] = useState(null);
+    const [knapsackError, setKnapsackError] = useState('');
+    const [knapsackLoading, setKnapsackLoading] = useState(false);
 
     const handleCalculateRoute = async () => {
         setRouteLoading(true);
@@ -126,7 +140,99 @@ export default function App() {
         }
     };
 
+    const handleCapacityChange = (e) => {
+        setCargoCapacity(e.target.value);
+        setKnapsackResult(null);
+        setKnapsackError('');
+    };
+
+    const handleAddCargoItem = (e) => {
+        e.preventDefault();
+        const trimmedId = cargoId.trim();
+        const trimmedDestination = cargoDestination.trim();
+
+        if (!trimmedId || !trimmedDestination || cargoWeight.trim() === '' || cargoValue.trim() === '') {
+            setCargoFormError('Preencha todos os campos da encomenda.');
+            return;
+        }
+
+        if (customCargoItems.some((item) => item.id === trimmedId)) {
+            setCargoFormError('Já existe uma encomenda cadastrada com este ID.');
+            return;
+        }
+
+        const parsedWeight = Number(cargoWeight);
+        if (!Number.isInteger(parsedWeight) || parsedWeight <= 0) {
+            setCargoFormError('O peso deve ser um número inteiro maior que zero.');
+            return;
+        }
+
+        const parsedValue = Number(cargoValue);
+        if (!Number.isFinite(parsedValue) || parsedValue < 0) {
+            setCargoFormError('O valor do frete deve ser um número válido maior ou igual a zero.');
+            return;
+        }
+
+        setCargoFormError('');
+        setKnapsackResult(null);
+        setKnapsackError('');
+        setCustomCargoItems([
+            ...customCargoItems,
+            {
+                id: trimmedId,
+                destination: trimmedDestination,
+                weight: parsedWeight,
+                value: parsedValue
+            }
+        ]);
+        setCargoId('');
+        setCargoDestination('');
+        setCargoWeight('');
+        setCargoValue('');
+    };
+
+    const handleRemoveCargoItem = (id) => {
+        setKnapsackResult(null);
+        setKnapsackError('');
+        setCustomCargoItems(customCargoItems.filter((item) => item.id !== id));
+    };
+
+    const handleOptimizeCargo = async () => {
+        setKnapsackResult(null);
+        setKnapsackError('');
+
+        const parsedCapacity = Number(cargoCapacity);
+        if (cargoCapacity.trim() === '' || !Number.isInteger(parsedCapacity) || parsedCapacity < 0) {
+            setKnapsackError('A capacidade do veículo deve ser um número inteiro maior ou igual a zero.');
+            return;
+        }
+
+        setKnapsackLoading(true);
+        try {
+            const res = await fetch('http://localhost:3000/api/knapsack', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    capacity: parsedCapacity,
+                    items: customCargoItems
+                })
+            });
+            const data = await res.json();
+            if (!res.ok || data.status === 'error') {
+                throw new Error(data.error || data.message || 'Erro ao otimizar carga.');
+            }
+            setKnapsackResult(data);
+        } catch (err) {
+            setKnapsackError(err.message);
+        } finally {
+            setKnapsackLoading(false);
+        }
+    };
+
     const cpPointsToDraw = customPoints.length > 0 ? customPoints : COORDENADAS;
+    const occupancyPercent = knapsackResult && knapsackResult.capacity > 0
+        ? Math.min(100, (knapsackResult.total_weight / knapsackResult.capacity) * 100)
+        : 0;
 
     return (
         <div className="flex h-screen bg-gray-950 text-white font-sans overflow-hidden">
@@ -136,7 +242,7 @@ export default function App() {
                     <p className="text-sm text-gray-400 mt-1">Sistema Logistico</p>
                 </div>
 
-                <div className="flex p-4 gap-2 bg-gray-800/50">
+                <div className="flex p-4 gap-1.5 bg-gray-800/50">
                     <button
                         onClick={() => setMode('routing')}
                         className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors ${mode === 'routing' ? 'bg-indigo-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
@@ -155,6 +261,12 @@ export default function App() {
                     >
                         Agrupar
                     </button>
+                    <button
+                        onClick={() => setMode('knapsack')}
+                        className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors ${mode === 'knapsack' ? 'bg-emerald-600 text-white' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
+                    >
+                        Carga
+                    </button>
                 </div>
 
                 <div className="px-6 py-4 border-b border-gray-800">
@@ -168,6 +280,12 @@ export default function App() {
                         ))}
                     </ul>
                 </div>
+
+                <datalist id="destinos-malha">
+                    {COORDENADAS.map((c) => (
+                        <option key={c.id} value={c.id} />
+                    ))}
+                </datalist>
 
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
                     {mode === 'routing' && (
@@ -337,10 +455,127 @@ export default function App() {
                             )}
                         </>
                     )}
+
+                    {mode === 'knapsack' && (
+                        <>
+                            <div>
+                                <label className="block text-xs font-medium text-slate-400 mb-2">
+                                    Capacidade do Veículo (kg)
+                                </label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={cargoCapacity}
+                                    onChange={handleCapacityChange}
+                                    className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-emerald-500"
+                                />
+                            </div>
+
+                            <form onSubmit={handleAddCargoItem} className="space-y-3 pt-2 border-t border-slate-800">
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-400 mb-1.5">ID</label>
+                                    <input
+                                        type="text"
+                                        value={cargoId}
+                                        onChange={(e) => setCargoId(e.target.value)}
+                                        placeholder="Ex: C1"
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-medium text-slate-400 mb-1.5">Destino</label>
+                                    <input
+                                        type="text"
+                                        list="destinos-malha"
+                                        value={cargoDestination}
+                                        onChange={(e) => setCargoDestination(e.target.value)}
+                                        placeholder="Ex: Asa Norte"
+                                        className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                    />
+                                </div>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-400 mb-1.5">Peso (kg)</label>
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            step="1"
+                                            value={cargoWeight}
+                                            onChange={(e) => setCargoWeight(e.target.value)}
+                                            className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-medium text-slate-400 mb-1.5">Valor do Frete (R$)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="0.01"
+                                            value={cargoValue}
+                                            onChange={(e) => setCargoValue(e.target.value)}
+                                            className="w-full bg-slate-950 border border-slate-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                        />
+                                    </div>
+                                </div>
+                                {cargoFormError && (
+                                    <div className="p-2.5 bg-rose-950/40 border border-rose-900/60 rounded-md text-rose-400 text-xs">
+                                        {cargoFormError}
+                                    </div>
+                                )}
+                                <button
+                                    type="submit"
+                                    className="w-full bg-slate-800 hover:bg-slate-700 text-white font-medium py-2 px-4 rounded-md transition-colors text-sm"
+                                >
+                                    Adicionar Encomenda
+                                </button>
+                            </form>
+
+                            <div className="space-y-2">
+                                {customCargoItems.length === 0 ? (
+                                    <p className="text-xs text-slate-400 bg-slate-950/70 border border-slate-800 rounded-md p-3">
+                                        Nenhuma encomenda adicionada. O cálculo usará as 6 encomendas padrão do DF.
+                                    </p>
+                                ) : (
+                                    customCargoItems.map((item) => (
+                                        <div
+                                            key={item.id}
+                                            className="flex justify-between items-center text-xs bg-slate-950 p-2.5 rounded border border-slate-800 gap-2"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="font-medium text-slate-200 truncate">
+                                                    {item.id} · {item.destination}
+                                                </p>
+                                                <p className="text-slate-400">
+                                                    {item.weight} kg · {formatCurrency(item.value)}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleRemoveCargoItem(item.id)}
+                                                className="text-slate-500 hover:text-rose-400 px-2 font-bold shrink-0"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={handleOptimizeCargo}
+                                disabled={knapsackLoading}
+                                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+                            >
+                                {knapsackLoading ? 'Otimizando...' : 'Otimizar Carga'}
+                            </button>
+                        </>
+                    )}
                 </div>
             </aside>
 
-            <main className="flex-1 bg-gray-950 p-8 relative flex flex-col">
+            <main className="flex-1 bg-gray-950 p-8 relative flex flex-col overflow-y-auto">
                 {mode === 'routing' && routeResult && (
                     <div className="mb-6 p-6 bg-gray-900 rounded-xl border border-gray-800">
                         <h2 className="text-xl font-semibold mb-2">Rota Encontrada</h2>
@@ -404,49 +639,187 @@ export default function App() {
                     </div>
                 )}
 
-                <div className="flex-1 bg-gray-900 rounded-xl border border-gray-800 overflow-hidden relative">
-                    {mode === 'closestPair' && (
-                        <svg viewBox="0 0 100 100" className="w-full h-full p-4">
-                            {cpResult && (
-                                <line
-                                    x1={cpResult.pointA.x}
-                                    y1={cpResult.pointA.y}
-                                    x2={cpResult.pointB.x}
-                                    y2={cpResult.pointB.y}
-                                    stroke="#f43f5e"
-                                    strokeWidth="0.5"
-                                    strokeDasharray="1,1"
-                                />
-                            )}
-                            {cpPointsToDraw.map(p => {
-                                const isHighlighted = cpResult && (p.id === cpResult.pointA.id || p.id === cpResult.pointB.id);
-                                return (
-                                    <g key={p.id}>
-                                        {isHighlighted && (
-                                            <circle cx={p.x} cy={p.y} r="3" fill="#f43f5e" opacity="0.3" />
+                {mode === 'knapsack' && (
+                    <div className="space-y-6 flex-1 flex flex-col">
+                        {knapsackError && (
+                            <div className="p-4 bg-rose-950/40 border border-rose-900/60 rounded-xl text-rose-300 text-sm">
+                                {knapsackError}
+                            </div>
+                        )}
+
+                        {knapsackResult ? (
+                            <>
+                                <div className="p-6 bg-slate-900 rounded-xl border border-slate-800 space-y-5">
+                                    <div className="flex flex-wrap items-start justify-between gap-4">
+                                        <div>
+                                            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                                Otimização de Carga (Mochila 0/1)
+                                            </p>
+                                            <h2 className="text-2xl font-bold text-emerald-400 mt-1">
+                                                {formatCurrency(knapsackResult.total_value)}
+                                            </h2>
+                                            <p className="text-xs text-slate-400 mt-1">Lucro Máximo Obtido</p>
+                                        </div>
+                                        <div className="flex gap-4">
+                                            <div className="px-4 py-3 bg-slate-950 rounded-lg border border-slate-800 text-right">
+                                                <span className="block text-xs text-slate-400">Peso Utilizado</span>
+                                                <span className="text-sm font-semibold text-slate-100">
+                                                    {knapsackResult.total_weight} / {knapsackResult.capacity} kg
+                                                </span>
+                                            </div>
+                                            <div className="px-4 py-3 bg-slate-950 rounded-lg border border-slate-800 text-right">
+                                                <span className="block text-xs text-slate-400">Ocupação</span>
+                                                <span className="text-sm font-semibold text-indigo-400">
+                                                    {occupancyPercent.toFixed(1)}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <div className="flex justify-between text-xs text-slate-400 mb-2">
+                                            <span>Preenchimento do Baú</span>
+                                            <span>{occupancyPercent.toFixed(1)}%</span>
+                                        </div>
+                                        <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
+                                            <div
+                                                className="h-full bg-emerald-500 transition-all duration-300"
+                                                style={{ width: `${occupancyPercent}%` }}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                                    <div className="p-6 bg-slate-900 rounded-xl border border-slate-800 space-y-4">
+                                        <div className="flex items-center justify-between">
+                                            <h3 className="text-sm font-semibold text-emerald-400 uppercase tracking-wider">
+                                                Encomendas Carregadas
+                                            </h3>
+                                            <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-800/60 text-emerald-300">
+                                                {knapsackResult.selected.length}
+                                            </span>
+                                        </div>
+                                        {knapsackResult.selected.length === 0 ? (
+                                            <p className="text-sm text-slate-500">Nenhuma encomenda coube no veículo.</p>
+                                        ) : (
+                                            <div className="space-y-3">
+                                                {knapsackResult.selected.map((item) => (
+                                                    <div
+                                                        key={item.id}
+                                                        className="p-4 rounded-lg bg-emerald-950/20 border border-emerald-500/40 flex items-center justify-between gap-4"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-semibold text-emerald-300 truncate">
+                                                                {item.id} · {item.destination}
+                                                            </p>
+                                                            <p className="text-xs text-slate-400 mt-1">
+                                                                Peso: {item.weight} kg
+                                                            </p>
+                                                        </div>
+                                                        <span className="text-sm font-bold text-emerald-400 shrink-0">
+                                                            {formatCurrency(item.value)}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         )}
-                                        <circle cx={p.x} cy={p.y} r={isHighlighted ? "1.5" : "1"} fill={isHighlighted ? "#f43f5e" : "#4B5563"} />
-                                        <text
-                                            x={p.x}
-                                            y={p.y - 2}
-                                            fontSize="2"
-                                            fill={isHighlighted ? "#f43f5e" : "#9CA3AF"}
-                                            textAnchor="middle"
-                                            fontWeight={isHighlighted ? "bold" : "normal"}
-                                        >
-                                            {p.id}
-                                        </text>
-                                    </g>
-                                );
-                            })}
-                        </svg>
-                    )}
-                    {mode !== 'closestPair' && (
-                        <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-sm">
-                            O mapa visual está ativo na aba "Agrupar".
-                        </div>
-                    )}
-                </div>
+                                    </div>
+
+                                    <div className="p-6 bg-slate-900 rounded-xl border border-slate-800 space-y-4">
+                                        <div className="flex items-center justify-between">
+                                            <h3 className="text-sm font-semibold text-rose-400 uppercase tracking-wider">
+                                                Deixadas no Depósito
+                                            </h3>
+                                            <span className="text-xs px-2.5 py-1 rounded-full bg-rose-950/60 border border-rose-800/60 text-rose-300">
+                                                {knapsackResult.rejected.length}
+                                            </span>
+                                        </div>
+                                        {knapsackResult.rejected.length === 0 ? (
+                                            <p className="text-sm text-slate-500">Todas as encomendas foram carregadas.</p>
+                                        ) : (
+                                            <div className="space-y-3">
+                                                {knapsackResult.rejected.map((item) => (
+                                                    <div
+                                                        key={item.id}
+                                                        className="p-4 rounded-lg bg-slate-950/70 border border-rose-500/30 flex items-center justify-between gap-4"
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-sm font-semibold text-slate-200 truncate">
+                                                                {item.id} · {item.destination}
+                                                            </p>
+                                                            <p className="text-xs text-slate-400 mt-1">
+                                                                Peso: {item.weight} kg
+                                                            </p>
+                                                        </div>
+                                                        <span className="text-sm font-bold text-rose-400 shrink-0">
+                                                            {formatCurrency(item.value)}
+                                                        </span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                            </>
+                        ) : (
+                            <div className="flex-1 bg-slate-900 rounded-xl border border-slate-800 flex items-center justify-center p-8 text-center">
+                                <div className="max-w-md space-y-2">
+                                    <h2 className="text-lg font-semibold text-slate-200">Otimização de Carga (Mochila 0/1)</h2>
+                                    <p className="text-sm text-slate-400">
+                                        Defina a capacidade do veículo, adicione encomendas ou deixe a lista vazia para testar com as 6 encomendas padrão do DF e clique em <span className="text-emerald-400 font-medium">Otimizar Carga</span>.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                )}
+
+                {mode !== 'knapsack' && (
+                    <div className="flex-1 bg-gray-900 rounded-xl border border-gray-800 overflow-hidden relative">
+                        {mode === 'closestPair' && (
+                            <svg viewBox="0 0 100 100" className="w-full h-full p-4">
+                                {cpResult && (
+                                    <line
+                                        x1={cpResult.pointA.x}
+                                        y1={cpResult.pointA.y}
+                                        x2={cpResult.pointB.x}
+                                        y2={cpResult.pointB.y}
+                                        stroke="#f43f5e"
+                                        strokeWidth="0.5"
+                                        strokeDasharray="1,1"
+                                    />
+                                )}
+                                {cpPointsToDraw.map(p => {
+                                    const isHighlighted = cpResult && (p.id === cpResult.pointA.id || p.id === cpResult.pointB.id);
+                                    return (
+                                        <g key={p.id}>
+                                            {isHighlighted && (
+                                                <circle cx={p.x} cy={p.y} r="3" fill="#f43f5e" opacity="0.3" />
+                                            )}
+                                            <circle cx={p.x} cy={p.y} r={isHighlighted ? "1.5" : "1"} fill={isHighlighted ? "#f43f5e" : "#4B5563"} />
+                                            <text
+                                                x={p.x}
+                                                y={p.y - 2}
+                                                fontSize="2"
+                                                fill={isHighlighted ? "#f43f5e" : "#9CA3AF"}
+                                                textAnchor="middle"
+                                                fontWeight={isHighlighted ? "bold" : "normal"}
+                                            >
+                                                {p.id}
+                                            </text>
+                                        </g>
+                                    );
+                                })}
+                            </svg>
+                        )}
+                        {mode !== 'closestPair' && (
+                            <div className="absolute inset-0 flex items-center justify-center text-gray-600 text-sm">
+                                O mapa visual está ativo na aba "Agrupar".
+                            </div>
+                        )}
+                    </div>
+                )}
             </main>
         </div>
     );
