@@ -7,6 +7,42 @@
 #include <vector>
 
 int main(int argc, char* argv[]) {
+    if (argc >= 2 && std::string(argv[1]) == "--knapsack") {
+        Router router(100);
+        int vehicleCapacity = 50;
+
+        if (argc > 3 && (argc - 3) % 4 != 0) {
+            std::cout << "{\"status\": \"error\", \"message\": \"Cargo items must be provided as <id> <destination> <weight> <value>\"}"
+                      << std::endl;
+            return 1;
+        }
+
+        try {
+            if (argc >= 3) {
+                vehicleCapacity = std::stoi(argv[2]);
+            }
+
+            if (argc > 3) {
+                for (int i = 3; i + 3 < argc; i += 4) {
+                    router.addCargoItem(argv[i], argv[i + 1], std::stoi(argv[i + 2]), std::stod(argv[i + 3]));
+                }
+            } else {
+                router.addCargoItem("C1", "Asa Norte", 10, 60.0);
+                router.addCargoItem("C2", "Asa Sul", 20, 100.0);
+                router.addCargoItem("C3", "Taguatinga", 30, 120.0);
+                router.addCargoItem("C4", "Sudoeste", 15, 65.0);
+                router.addCargoItem("C5", "Lago Sul", 25, 90.0);
+                router.addCargoItem("C6", "Ceilandia", 40, 150.0);
+            }
+        } catch (const std::exception& e) {
+            std::cout << "{\"status\": \"error\", \"message\": \"" << e.what() << "\"}" << std::endl;
+            return 1;
+        }
+
+        std::cout << router.getOptimalCargoJson(vehicleCapacity) << std::endl;
+        return 0;
+    }
+
     if (argc >= 2 && std::string(argv[1]) == "--closest-pair") {
         Router router(0);
 

@@ -3,6 +3,7 @@
 #include <iomanip>
 #include <limits>
 #include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -84,6 +85,23 @@ std::string serializeTasks(const std::vector<DeliveryTask>& tasks) {
                << "\", \"destination\": \"" << escapeJsonString(task.destination)
                << "\", \"startTime\": " << task.startTime
                << ", \"endTime\": " << task.endTime << "}";
+    }
+    stream << "]";
+    return stream.str();
+}
+
+std::string serializeCargoItems(const std::vector<CargoItem>& items) {
+    std::ostringstream stream;
+    stream << "[";
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        if (index > 0) {
+            stream << ", ";
+        }
+        const CargoItem& item = items[index];
+        stream << "{\"id\": \"" << escapeJsonString(item.id)
+               << "\", \"destination\": \"" << escapeJsonString(item.destination)
+               << "\", \"weight\": " << item.weight
+               << ", \"value\": " << formatNumber(item.value) << "}";
     }
     stream << "]";
     return stream.str();
@@ -196,6 +214,30 @@ std::string Router::getClosestPairJson(const std::vector<std::pair<std::string, 
                << "}, \"distance\": " << formatNumber(result.distance) << "}";
         return stream.str();
     } catch (const std::invalid_argument& error) {
+        return buildErrorJson(error.what());
+    }
+}
+
+void Router::addCargoItem(const std::string& id, const std::string& destination, int weight, double value) {
+    cargoOptimizer.addItem(id, destination, weight, value);
+}
+
+void Router::clearCargoItems() {
+    cargoOptimizer.clearItems();
+}
+
+std::string Router::getOptimalCargoJson(int vehicleCapacity) {
+    try {
+        KnapsackResult result = cargoOptimizer.optimizeCargo(vehicleCapacity);
+
+        std::ostringstream stream;
+        stream << "{\"status\": \"success\", \"capacity\": " << result.capacity
+               << ", \"total_weight\": " << result.totalWeight
+               << ", \"total_value\": " << formatNumber(result.totalValue)
+               << ", \"selected\": " << serializeCargoItems(result.selectedItems)
+               << ", \"rejected\": " << serializeCargoItems(result.rejectedItems) << "}";
+        return stream.str();
+    } catch (const std::exception& error) {
         return buildErrorJson(error.what());
     }
 }

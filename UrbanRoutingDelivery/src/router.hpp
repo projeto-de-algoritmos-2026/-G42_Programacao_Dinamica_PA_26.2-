@@ -3,6 +3,7 @@
 #include "closest_pair.hpp"
 #include "graph.hpp"
 #include "greedy/scheduler.hpp"
+#include "knapsack.hpp"
 
 #include <string>
 #include <unordered_map>
@@ -23,6 +24,10 @@ public:
 
     std::string getClosestPairJson(const std::vector<std::pair<std::string, std::pair<double, double>>>& customPoints = {});
 
+    void addCargoItem(const std::string& id, const std::string& destination, int weight, double value);
+    void clearCargoItems();
+    std::string getOptimalCargoJson(int vehicleCapacity);
+
 private:
     int registerLocation(const std::string& name);
 
@@ -33,4 +38,5 @@ private:
     Graph graph;
     DeliveryScheduler scheduler;
     ClosestPairFinder closestPairFinder;
+    CargoOptimizer cargoOptimizer;
 };
