@@ -59,13 +59,12 @@ export default function App() {
         setRouteError('');
         setRouteResult(null);
         try {
-            const res = await fetch('http://localhost:3000/api/route', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ source, target })
-            });
+            const params = new URLSearchParams({ source: source.trim(), target: target.trim() });
+            const res = await fetch(`http://localhost:3000/api/route?${params.toString()}`);
             const data = await res.json();
-            if (data.status === 'error') throw new Error(data.message);
+            if (!res.ok || data.status === 'error') {
+                throw new Error(data.message || data.error || 'Erro ao calcular rota.');
+            }
             setRouteResult(data);
         } catch (err) {
             setRouteError(err.message);
