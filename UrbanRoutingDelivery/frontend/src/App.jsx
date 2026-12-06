@@ -18,6 +18,23 @@ const COORDENADAS = [
 const formatCurrency = (value) =>
     Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const parseTimeToMinutes = (timeString) => {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(String(timeString).trim());
+    if (!match) return NaN;
+    const hours = Number(match[1]);
+    const minutes = Number(match[2]);
+    if (hours > 23 || minutes > 59) return NaN;
+    return hours * 60 + minutes;
+};
+
+const formatMinutesToTime = (minutes) => {
+    const total = Number(minutes);
+    if (!Number.isFinite(total)) return '--:--';
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+};
+
 export default function App() {
     const [mode, setMode] = useState('routing');
 
@@ -75,9 +92,24 @@ export default function App() {
 
     const handleAddTask = (e) => {
         e.preventDefault();
-        if (!taskDestination || !taskStart || !taskEnd) return;
+        const trimmedDestination = taskDestination.trim();
+        if (!trimmedDestination || !taskStart || !taskEnd) {
+            setScheduleError('Preencha o destino e os horários de início e fim.');
+            return;
+        }
+        const startTime = parseTimeToMinutes(taskStart);
+        const endTime = parseTimeToMinutes(taskEnd);
+        if (!Number.isInteger(startTime) || !Number.isInteger(endTime)) {
+            setScheduleError('Informe horários válidos no formato HH:MM.');
+            return;
+        }
+        if (endTime <= startTime) {
+            setScheduleError('O horário de fim deve ser posterior ao horário de início.');
+            return;
+        }
+        setScheduleError('');
         const newId = `T${customTasks.length + 1}`;
-        setCustomTasks([...customTasks, { id: newId, destination: taskDestination, startTime: parseInt(taskStart), endTime: parseInt(taskEnd) }]);
+        setCustomTasks([...customTasks, { id: newId, destination: trimmedDestination, startTime, endTime }]);
         setTaskDestination('');
         setTaskStart('');
         setTaskEnd('');
@@ -338,19 +370,19 @@ export default function App() {
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2">Início</label>
                                         <input
-                                            type="number"
+                                            type="time"
                                             value={taskStart}
                                             onChange={(e) => setTaskStart(e.target.value)}
-                                            className="w-full bg-gray-950 border border-gray-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                            className="w-full bg-gray-950 border border-gray-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 [color-scheme:dark]"
                                         />
                                     </div>
                                     <div>
                                         <label className="block text-xs font-medium text-gray-400 mb-2">Fim</label>
                                         <input
-                                            type="number"
+                                            type="time"
                                             value={taskEnd}
                                             onChange={(e) => setTaskEnd(e.target.value)}
-                                            className="w-full bg-gray-950 border border-gray-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"
+                                            className="w-full bg-gray-950 border border-gray-800 rounded-md px-3 py-2 text-sm focus:outline-none focus:border-indigo-500 [color-scheme:dark]"
                                         />
                                     </div>
                                 </div>
@@ -364,7 +396,7 @@ export default function App() {
                             <div className="space-y-2">
                                 {customTasks.map((t, i) => (
                                     <div key={i} className="flex justify-between items-center text-xs bg-gray-950 p-2 rounded border border-gray-800">
-                                        <span>{t.destination} ({t.startTime}-{t.endTime})</span>
+                                        <span>{t.destination} ({formatMinutesToTime(t.startTime)} - {formatMinutesToTime(t.endTime)})</span>
                                     </div>
                                 ))}
                             </div>
@@ -597,7 +629,7 @@ export default function App() {
                                 <div className="flex flex-wrap gap-2">
                                     {scheduleResult.scheduled.map((t, i) => (
                                         <span key={i} className="px-3 py-1 bg-emerald-900/30 border border-emerald-800 rounded text-xs text-emerald-300">
-                                            {t.id}: {t.destination} ({t.startTime}-{t.endTime})
+                                            {t.id}: {t.destination} ({formatMinutesToTime(t.startTime)} - {formatMinutesToTime(t.endTime)})
                                         </span>
                                     ))}
                                 </div>
@@ -608,7 +640,7 @@ export default function App() {
                                     <div className="flex flex-wrap gap-2">
                                         {scheduleResult.rejected.map((t, i) => (
                                             <span key={i} className="px-3 py-1 bg-rose-900/30 border border-rose-800 rounded text-xs text-rose-300">
-                                                {t.id}: {t.destination} ({t.startTime}-{t.endTime})
+                                                {t.id}: {t.destination} ({formatMinutesToTime(t.startTime)} - {formatMinutesToTime(t.endTime)})
                                             </span>
                                         ))}
                                     </div>
