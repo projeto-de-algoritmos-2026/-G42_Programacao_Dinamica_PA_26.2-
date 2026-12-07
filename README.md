@@ -12,6 +12,12 @@
 
 ---
 
+## Apresentação em Vídeo
+
+[Assistir no YouTube - Apresentação do Módulo 4](https://www.youtube.com/watch?v=i6O5eUhC11A)
+
+---
+
 ## Sobre o Projeto e Arquitetura
 
 O **UrbanRoutingDelivery** é um sistema de logística urbana construído de forma incremental ao longo dos quatro módulos da disciplina. Cada módulo acrescenta um novo paradigma de projeto de algoritmos aplicado a um problema real de entregas na malha urbana do Distrito Federal:
@@ -95,21 +101,14 @@ Esse é o clássico **Problema da Mochila 0/1 (0/1 Knapsack)**.
 
 Seja $OPT(i, w)$ o maior valor de frete possível usando apenas os $i$ primeiros pacotes com capacidade disponível $w$. Para o pacote $i$ existem apenas duas decisões: deixá-lo de fora ou carregá-lo (quando couber).
 
-$$
-OPT(i, w) =
-\begin{cases}
-0 & \text{se } i = 0 \\
-OPT(i - 1, w) & \text{se } w_i > w \\
-\max\big(OPT(i - 1, w),\ v_i + OPT(i - 1, w - w_i)\big) & \text{caso contrário}
-\end{cases}
-$$
+$$OPT(i, w) = \begin{cases} 0 & \text{se } i = 0 \\ OPT(i - 1, w) & \text{se } w_i > w \\ \max\big(OPT(i - 1, w),\ v_i + OPT(i - 1, w - w_i)\big) & \text{caso contrário} \end{cases}$$
 
 A resposta final é $OPT(N, W)$.
 
 O problema apresenta as duas propriedades que justificam a Programação Dinâmica:
 
-* **Subestrutura ótima:** a solução ótima para $(i, w)$ é construída a partir de soluções ótimas de subproblemas menores.
-* **Sobreposição de subproblemas:** uma recursão ingênua recalcularia os mesmos pares $(i, w)$ um número exponencial de vezes, gerando custo $O(2^N)$.
+- **Subestrutura ótima:** a solução ótima para $(i, w)$ é construída a partir de soluções ótimas de subproblemas menores.
+- **Sobreposição de subproblemas:** uma recursão ingênua recalcularia os mesmos pares $(i, w)$ um número exponencial de vezes, gerando custo $O(2^N)$.
 
 #### Implementação bottom-up
 
@@ -125,8 +124,8 @@ Uma estratégia gulosa natural seria ordenar os pacotes pela razão valor/peso e
 | B | 20 | 100 | 5,0 |
 | C | 30 | 120 | 4,0 |
 
-* **Guloso por razão:** carrega A e B (peso 30, valor **160**). O pacote C não cabe nos 20 kg restantes e essa capacidade é desperdiçada.
-* **Programação Dinâmica:** carrega B e C (peso 50, valor **220**), que é a solução ótima.
+- **Guloso por razão:** carrega A e B (peso 30, valor **160**). O pacote C não cabe nos 20 kg restantes e essa capacidade é desperdiçada.
+- **Programação Dinâmica:** carrega B e C (peso 50, valor **220**), que é a solução ótima.
 
 A decisão gulosa é tomada localmente e nunca é revista. Já a Programação Dinâmica avalia, para cada capacidade intermediária, as duas alternativas (incluir ou não o pacote) e mantém sempre a melhor, garantindo o ótimo global.
 
@@ -142,8 +141,8 @@ Ao final, o sistema separa os pacotes em **selecionados** e **rejeitados** e cal
 
 #### Complexidade
 
-* **Tempo:** $O(N \cdot W)$, pois cada uma das $(N + 1) \times (W + 1)$ células é preenchida em $O(1)$. O backtracking acrescenta apenas $O(N)$.
-* **Espaço:** $O(N \cdot W)$ para armazenar a tabela completa, necessária para a reconstrução dos itens selecionados.
+- **Tempo:** $O(N \cdot W)$, pois cada uma das $(N + 1) \times (W + 1)$ células é preenchida em $O(1)$. O backtracking acrescenta apenas $O(N)$.
+- **Espaço:** $O(N \cdot W)$ para armazenar a tabela completa, necessária para a reconstrução dos itens selecionados.
 
 Vale destacar que essa complexidade é **pseudo-polinomial**: ela é polinomial no valor numérico de $W$, mas não no tamanho da sua representação em bits. Para as capacidades realistas de um veículo de entregas, o desempenho é plenamente adequado.
 
@@ -184,10 +183,10 @@ Exemplo de resposta da API:
 
 ### Pré-requisitos
 
-* **CMake** 3.10 ou superior
-* **Compilador C++** com suporte a C++17 (GCC, Clang ou MSVC)
-* **Node.js** (versão 18 ou superior recomendada)
-* **npm**
+- **CMake** 3.10 ou superior
+- **Compilador C++** com suporte a C++17 (GCC, Clang ou MSVC)
+- **Node.js** (versão 18 ou superior recomendada)
+- **npm**
 
 Todos os comandos abaixo partem da **raiz do repositório**.
 
@@ -227,9 +226,3 @@ npm run dev
 ```
 
 Acesse `http://localhost:5173` no navegador e utilize as abas **Rotas**, **Agenda**, **Agrupar** e **Carga**.
-
----
-
-## Apresentação em Vídeo
-
-[Link para o vídeo da apresentação do Módulo 4 aqui]
